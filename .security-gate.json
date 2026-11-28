@@ -1,0 +1,40 @@
+{
+  "allow": [
+    {
+      "file": "packages/core/API.md",
+      "label": "Email address",
+      "match": "alice@gmail.com",
+      "reason": "synthetic identity in the API example"
+    },
+    {
+      "file": "scripts/security-check.mjs",
+      "label": "Email address",
+      "match": "positronic-email-plugin@positronic-ai.us",
+      "reason": "published project contact address"
+    },
+    {
+      "file": "packages/host-node/test/fixtures/selfsigned.key",
+      "label": "Private key block",
+      "match": "-----BEGIN PRIVATE KEY-----",
+      "reason": "committed self-signed test fixture, public by design"
+    },
+    {
+      "file": "packages/host-node/test/fixtures/selfsigned.key",
+      "label": "Key material file",
+      "match": "selfsigned.key",
+      "reason": "committed self-signed test fixture, public by design"
+    },
+    {
+      "file": "packages/host-node/test/fixtures/selfsigned.pem",
+      "label": "Key material file",
+      "match": "selfsigned.pem",
+      "reason": "committed self-signed test fixture, public by design"
+    },
+    {
+      "file": "scripts/package-xpi.mjs",
+      "label": "Email address",
+      "match": "positronic-email-plugin@",
+      "reason": "Thunderbird add-on id used to validate the pinned plugin manifest, not a mailbox"
+    }
+  ]
+}
