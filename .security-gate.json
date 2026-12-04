@@ -1,0 +1,34 @@
+{
+  "allow": [
+    {
+      "file": "scripts/snapshot-public.mjs",
+      "label": "Email address",
+      "match": "shing@positronic-ai.us",
+      "reason": "Public snapshot committer identity: the org's approved address, not a customer or personal contact."
+    },
+    {
+      "file": "packages/core/API.md",
+      "label": "Email address",
+      "match": "alice@gmail.com",
+      "reason": "Fictional persona in the provider-autoconfig example; documents Gmail's hosts, not a real mailbox."
+    },
+    {
+      "file": "packages/host-node/test/fixtures/selfsigned.key",
+      "label": "Private key block",
+      "match": "BEGIN",
+      "reason": "Synthetic self-signed TLS fixture for host-node tests; not a real credential."
+    },
+    {
+      "file": "packages/host-node/test/fixtures/selfsigned.key",
+      "label": "Key material file",
+      "match": "selfsigned.key",
+      "reason": "Synthetic self-signed TLS fixture."
+    },
+    {
+      "file": "packages/host-node/test/fixtures/selfsigned.pem",
+      "label": "Key material file",
+      "match": "selfsigned.pem",
+      "reason": "Synthetic self-signed TLS fixture."
+    }
+  ]
+}
