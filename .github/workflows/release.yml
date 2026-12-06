@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: MIT
+# Publish a public sure-mail release: Linux + Windows payloads, the click-to-
+# install setup.exe, both one-command installers and latest.json.
+#
+# The public repository is a force-pushed snapshot. Create the tag on the
+# public snapshot commit (not the private source repo) to trigger this workflow.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.platform }}-${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            arch: x64
+            asset: sure-mail-linux-x64
+          - os: windows-latest
+            platform: win32
+            arch: x64
+            asset: sure-mail-win32-x64.exe
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify and package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          npm test
+          npm run package
+      - name: Build and package (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          npm run build
+          npm run package
+      - name: Name the platform asset
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp dist/sure-mail.exe "dist/${{ matrix.asset }}"
+          else
+            cp dist/sure-mail "dist/${{ matrix.asset }}"
+          fi
+      - name: Build the manifest fragment
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          node scripts/release-manifest.mjs \
+            --binary "dist/${{ matrix.asset }}" \
+            --out "dist/latest-${{ matrix.platform }}-${{ matrix.arch }}.json" \
+            --tag "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --platform "${{ matrix.platform }}" \
+            --arch "${{ matrix.arch }}" \
+            --asset-name "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            dist/${{ matrix.asset }}
+            dist/latest-${{ matrix.platform }}-${{ matrix.arch }}.json
+          retention-days: 7
+
+  setup-windows:
+    name: setup-windows (click-to-install)
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Compile
+        shell: cmd
+        run: |
+          if not exist dist mkdir dist
+          cl /nologo /O2 /W3 /DUNICODE /D_UNICODE /Fe:dist\sure-mail-setup.exe packages\setup-windows\setup.c /link winhttp.lib crypt32.lib ole32.lib uuid.lib shell32.lib user32.lib
+      - name: Smoke — it says its version
+        shell: pwsh
+        run: |
+          $v = ./dist/sure-mail-setup.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "setup --version exited $LASTEXITCODE" }
+          Write-Host $v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-setup-windows
+          path: dist/sure-mail-setup.exe
+          retention-days: 7
+
+  publish:
+    name: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: [build, setup-windows]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: dist
+      - name: Merge the release manifest
+        run: node scripts/merge-release-manifests.mjs --out dist/latest.json dist/latest-*.json
+      - name: Generate the installers
+        run: npm run release:installers
+      - name: Loopback installer smoke
+        run: npm run release:smoke-installers
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          assets=(dist/sure-mail-linux-x64 dist/sure-mail-win32-x64.exe dist/sure-mail-setup.exe dist/install.sh dist/install.ps1 dist/latest.json)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG" "${assets[@]}" --title "$TAG" --generate-notes
+          fi
