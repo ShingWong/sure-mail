@@ -1,0 +1,12 @@
+{
+  "app": "sure-mail",
+  "entry": "packages/cli/src/sure-mail.ts",
+  "uiDir": "packages/ui/dist-web",
+  "core": "packages/core/dist/core.wasm",
+  "out": "dist/sure-mail",
+  "envCore": "SURE_MAIL_CORE_WASM",
+  "envBuild": "SURE_MAIL_BUILD",
+  "envUi": "SURE_MAIL_UI_DIR",
+  "envLaunch": "SURE_MAIL_LAUNCH_ARGS",
+  "noArgsArgs": "serve --ui --ui-dir {uiDir}"
+}
